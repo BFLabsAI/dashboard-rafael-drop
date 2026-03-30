@@ -5,66 +5,39 @@ import { KPICard } from '../components/KPICard';
 import { StatusChart } from '../components/charts/StatusChart';
 
 import { CadenceVolumeChart } from '../components/charts/CadenceVolumeChart';
-import { Users, UserCheck, MessageCircle, Calendar, Download, BarChart2, Filter, X } from 'lucide-react';
+import { Users, UserCheck, MessageCircle, Package, Download, BarChart2, Filter, X, Calendar } from 'lucide-react';
 import type { Lead } from '../types';
 import { format, subDays, isWithinInterval, parseISO, startOfDay, endOfDay, differenceInDays } from 'date-fns';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#A28BF3', '#F472B6', '#6366F1', '#EC4899', '#10B981', '#F59E0B'];
 
-// Helper to normalize property names
-function normalizeProperty(name: string | null): string {
+interface Repasse {
+    lead_id: string | null;
+    data_repasse: string | null;
+    produto: string | null;
+}
+
+function normalizeInterest(name: string | null): string {
     if (!name) return 'Não Informado';
 
-    const lower = name.toLowerCase().trim();
+    const normalized = name.trim().replace(/\s+/g, ' ');
+    const lower = normalized
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
 
-    // Aura
-    if (lower.includes('aura')) return 'Aura';
+    if (lower.includes('plano pratico')) {
+        return 'Plano Prático';
+    }
 
-    // Beach Class
-    if (lower.includes('cumbuco')) return 'Beach Class Cumbuco';
-    if (lower.includes('porto das dunas') || lower.includes('pdd')) return 'Beach Class Porto das Dunas';
-    if (lower.includes('unique') || lower.includes('meireles') && lower.includes('beach')) return 'Beach Class Unique';
-
-    // Biosphere
-    if (lower.includes('biosphere')) return 'Biosphere';
-
-    // Bosque da Cidade
-    if (lower.includes('bosque')) return 'Bosque da Cidade';
-
-    // Casa Macedo / Manção Macedo
-    if (lower.includes('macedo') || lower.includes('macêdo')) return 'Casa Macedo';
-
-    // Casa Mauá
-    if (lower.includes('maua') || lower.includes('mauá')) return 'Casa Mauá';
-
-    // Infinity
-    if (lower.includes('infinity')) return 'Infinity';
-
-    // Mood
-    if (lower.includes('mood')) return 'Mood Club';
-
-    // Signa
-    if (lower.includes('signa')) return 'Signa';
-
-    // Tribeca
-    if (lower.includes('tribeca')) return 'Tribeca';
-
-    // Ihome
-    if (lower.includes('ihome')) return 'Ihome';
-
-    // J.Smart
-    if (lower.includes('j.smart') || lower.includes('praça da imprensa')) return 'J.Smart';
-
-    // Clean up basic formatting issues for others
-    return name.trim().replace(/^[0-9]\s*-\s*/, '').replace(/-copy$/, '');
+    return normalized;
 }
 
 // Status-specific colors for the Status Chart
 const STATUS_COLORS: Record<string, string> = {
     'novo lead': '#3B82F6',      // Blue - new/fresh
     'repassado': '#10B981',       // Green - success/forwarded
-    'agendamento futuro': '#F59E0B', // Amber - scheduled/pending
     'suporte': '#8B5CF6',         // Purple - support/help
     'indefinido': '#6B7280'       // Gray - undefined
 };
@@ -73,7 +46,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export function Dashboard() {
     const [leads, setLeads] = useState<Lead[]>([]);
-    // Repassados are now derived from leads, not a separate state from DB
+    const [repasses, setRepasses] = useState<Repasse[]>([]);
     const [loading, setLoading] = useState(true);
     const [dateRange, setDateRange] = useState({
         start: format(subDays(new Date(), 30), 'yyyy-MM-dd'),
@@ -147,7 +120,7 @@ export function Dashboard() {
     async function fetchData() {
         setLoading(true);
         try {
-            await fetchLeads();
+            await Promise.all([fetchLeads(), fetchRepasses()]);
         } catch (error) {
             console.error('Error fetching data:', error);
         } finally {
@@ -158,7 +131,7 @@ export function Dashboard() {
     async function fetchLeads() {
         try {
             let query = supabase
-                .from('leads_imobiliaria_rogaciano')
+                .from('leads_agenteia')
                 .select('*')
                 .order('created_at', { ascending: false })
                 .range(0, 4999);
@@ -176,6 +149,21 @@ export function Dashboard() {
             setLeads(data || []);
         } catch (error) {
             console.error('Error fetching leads:', error);
+        }
+    }
+
+    async function fetchRepasses() {
+        try {
+            const { data, error } = await supabase
+                .from('repasse_agenteia')
+                .select('lead_id, data_repasse, produto')
+                .order('data_repasse', { ascending: false })
+                .range(0, 4999);
+
+            if (error) throw error;
+            setRepasses((data as Repasse[]) || []);
+        } catch (error) {
+            console.error('Error fetching repasses:', error);
         }
     }
 
@@ -205,13 +193,25 @@ export function Dashboard() {
         return true;
     });
 
-    // Filter repassados by date (same logic)
-    // We now derive repassados from the filtered leads
-    const filteredRepassados = filteredLeads.filter(lead => lead.status_lead === 'repassado');
+    const filteredRepasses = repasses.filter((repasse) => {
+        if (!repasse.data_repasse) return false;
+        const repasseDate = parseISO(repasse.data_repasse);
+        const start = startOfDay(parseISO(dateRange.start));
+        const end = endOfDay(parseISO(dateRange.end));
+        return isWithinInterval(repasseDate, { start, end });
+    });
+
+    const filteredRepassedLeadIds = new Set(
+        filteredRepasses
+            .map((repasse) => repasse.lead_id)
+            .filter((leadId): leadId is string => Boolean(leadId))
+    );
+
+    const filteredRepassados = filteredRepasses;
 
     // Calculate KPIs based on filtered leads
     const totalLeads = filteredLeads.length;
-    const repassedLeads = filteredLeads.filter(l => l.status_lead === 'repassado').length;
+    const repassedLeads = filteredRepasses.length;
     const engagementRate = totalLeads > 0 ? Math.round((repassedLeads / totalLeads) * 100) : 0;
 
     // Calculate average leads per day based on the selected date range duration
@@ -238,7 +238,13 @@ export function Dashboard() {
     });
 
     const previousTotalLeads = previousPeriodLeads.length;
-    const previousRepassedLeads = previousPeriodLeads.filter(l => l.status_lead === 'repassado').length;
+    const previousRepassedLeads = repasses.filter((repasse) => {
+        if (!repasse.data_repasse) return false;
+        return isWithinInterval(parseISO(repasse.data_repasse), {
+            start: startOfDay(previousStartDate),
+            end: endOfDay(previousEndDate)
+        });
+    }).length;
     const previousEngagementRate = previousTotalLeads > 0 ? Math.round((previousRepassedLeads / previousTotalLeads) * 100) : 0;
 
     const calculateTrend = (current: number, previous: number) => {
@@ -259,29 +265,54 @@ export function Dashboard() {
     const engagementRateTrend = calculateTrend(engagementRate, previousEngagementRate);
 
     // Prepare Chart Data
-    // Requirement: Status Chart must use leads_imobiliaria_rogaciano and derived repassados
+    // Requirement: Status Chart must use leads_agenteia and derived repassados
     // We will count 'repassado' from the repassados table, and other statuses from the leads table.
 
-    // 1. Get non-repassed status counts from leads table
+    // Status chart:
+    // - link_enviado uses unique lead_ids from repasse_agenteia that are inside filteredLeads
+    // - all other statuses use leads_agenteia, excluding those already counted as link_enviado
     const leadStatusCounts = filteredLeads.reduce((acc, lead) => {
         const status = (lead.status_lead || 'Indefinido').toLowerCase();
-        if (status !== 'repassado') {
+        if (filteredRepassedLeadIds.has(lead.id)) {
+            return acc;
+        }
+
+        if (status !== 'agendamento futuro' && status !== 'link_enviado') {
             acc[status] = (acc[status] || 0) + 1;
         }
         return acc;
     }, {} as Record<string, number>);
 
-    // 2. Add repassed count logic is no longer needed separate as they are in leads
-    // But we ensure 'repassado' key exists if there are repassed leads
-    const repassedCount = filteredRepassados.length;
-    if (repassedCount > 0) {
-        leadStatusCounts['repassado'] = repassedCount;
+    const repassadosDentroDoPeriodoDeLeads = filteredLeads.filter((lead) => filteredRepassedLeadIds.has(lead.id)).length;
+
+    if (repassadosDentroDoPeriodoDeLeads > 0) {
+        leadStatusCounts['link_enviado'] = repassadosDentroDoPeriodoDeLeads;
     }
 
     const statusData = Object.entries(leadStatusCounts).map(([name, value]) => ({
         name: name.charAt(0).toUpperCase() + name.slice(1),
         value
     }));
+
+    const topProductData = Object.entries(filteredRepasses.reduce((acc, repasse) => {
+        const products = (repasse.produto || '')
+            .split(',')
+            .map((item) => normalizeInterest(item))
+            .filter((item) => item && item !== 'Não Informado' && item !== 'Desconhecido');
+
+        for (const product of products) {
+            acc[product] = (acc[product] || 0) + 1;
+        }
+
+        return acc;
+    }, {} as Record<string, number>))
+        .sort(([, a], [, b]) => b - a)
+        .slice(0, 3)
+        .map(([name, value]) => ({
+            name,
+            value,
+            percentage: filteredRepasses.length > 0 ? Math.round((value / filteredRepasses.length) * 100) : 0
+        }));
 
 
 
@@ -310,7 +341,7 @@ export function Dashboard() {
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-navy-800 p-6 rounded-3xl border border-navy-700 shadow-xl">
                     <div>
                         <h2 className="text-xl font-bold text-white">Visão Geral</h2>
-                        <p className="text-slate-400 text-sm">Bem-vindo ao Dashboard Vitor Barros Imoveis</p>
+                        <p className="text-slate-400 text-sm">Bem-vindo ao Dashboard Rafael Dropshipping</p>
                     </div>
                     <div className="flex items-center gap-3 bg-navy-900 p-2 rounded-xl border border-navy-700">
                         <Calendar size={18} className="text-neon-blue ml-2" />
@@ -354,112 +385,42 @@ export function Dashboard() {
                     {/* Tipos de Procedimento (Repassados) */}
 
 
-                    {/* Top Imóveis de Interesse */}
+                    {/* Top Produtos de Interesse */}
                     <div className="bg-navy-800 p-6 rounded-3xl border border-navy-700 shadow-xl">
                         <h3 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
-                            <Calendar className="text-pink-400" size={20} />
-                            Top 3 Imóveis de Interesse
+                            <Package className="text-pink-400" size={20} />
+                            Porcentagem Produto
                         </h3>
                         <div className="flex items-center justify-center h-[300px]">
-                            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-                                <PieChart>
-                                    <Pie
-                                        data={(() => {
-                                            // Helper to normalize property names
-                                            function normalizeProperty(name: string | null): string {
-                                                if (!name) return 'Indefinido';
-
-                                                const lower = name.toLowerCase().trim();
-
-                                                // Aura
-                                                if (lower.includes('aura')) return 'Aura';
-
-                                                // Beach Class
-                                                if (lower.includes('cumbuco')) return 'BC Cumbuco';
-                                                if (lower.includes('porto das dunas') || lower.includes('pdd')) return 'BC Porto das Dunas';
-                                                if (lower.includes('unique') || (lower.includes('meireles') && lower.includes('beach'))) return 'BC Unique';
-
-                                                // Biosphere
-                                                if (lower.includes('biosphere')) return 'Biosphere';
-
-                                                // Bosque da Cidade
-                                                if (lower.includes('bosque')) return 'Bosque da Cidade';
-
-                                                // Casa Macedo / Manção Macedo
-                                                if (lower.includes('macedo') || lower.includes('macêdo')) return 'Casa Macedo';
-
-                                                // Casa Mauá
-                                                if (lower.includes('maua') || lower.includes('mauá')) return 'Casa Mauá';
-
-                                                // Infinity
-                                                if (lower.includes('infinity')) return 'Infinity';
-
-                                                // Mood
-                                                if (lower.includes('mood')) return 'Mood Club';
-
-                                                // Signa
-                                                if (lower.includes('signa')) return 'Signa';
-
-                                                // Tribeca
-                                                if (lower.includes('tribeca')) return 'Tribeca';
-
-                                                // Ihome
-                                                if (lower.includes('ihome')) return 'Ihome';
-
-                                                // J.Smart
-                                                if (lower.includes('j.smart') || lower.includes('praça da imprensa')) return 'J.Smart';
-
-                                                // Clean up basic formatting issues for others
-                                                return name.trim().replace(/^[0-9]\s*-\s*/, '').replace(/-copy$/, '');
-                                            }
-                                            const propertyCounts = filteredLeads.reduce((acc, lead) => {
-                                                const property = normalizeProperty(lead.imovel_interesse);
-                                                acc[property] = (acc[property] || 0) + 1;
-                                                return acc;
-                                            }, {} as Record<string, number>);
-
-                                            // Sort by count descending, filter out 'Indefinido', and take top 3
-                                            const sortedEntries = Object.entries(propertyCounts)
-                                                .filter(([name]) => name !== 'Indefinido')
-                                                .sort(([, a], [, b]) => b - a)
-                                                .slice(0, 3);
-
-                                            return sortedEntries.map(([name, value]) => ({ name, value }));
-                                        })()}
-                                        cx="50%"
-                                        cy="50%"
-                                        innerRadius={60}
-                                        outerRadius={100}
-                                        paddingAngle={5}
-                                        dataKey="value"
-                                        label={({ name, percent }) => {
-                                            const nameStr = name || '';
-                                            // Increased limit to 20 chars to fit "BC Porto das Dunas"
-                                            return `${nameStr.length > 20 ? nameStr.substring(0, 18) + '...' : nameStr} ${((percent || 0) * 100).toFixed(0)}%`;
-                                        }}
-                                    >
-                                        {(() => {
-                                            const propertyCounts = filteredLeads.reduce((acc, lead) => {
-                                                const property = normalizeProperty(lead.imovel_interesse);
-                                                acc[property] = (acc[property] || 0) + 1;
-                                                return acc;
-                                            }, {} as Record<string, number>);
-
-                                            const sortedEntries = Object.entries(propertyCounts)
-                                                .sort(([, a], [, b]) => b - a)
-                                                .slice(0, 3);
-
-                                            return sortedEntries.map((_, index) => (
+                            {topProductData.length > 0 ? (
+                                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+                                    <PieChart>
+                                        <Pie
+                                            data={topProductData}
+                                            cx="50%"
+                                            cy="50%"
+                                            innerRadius={60}
+                                            outerRadius={100}
+                                            paddingAngle={5}
+                                            dataKey="value"
+                                            label={({ name, payload }) => {
+                                                const nameStr = name || '';
+                                                return `${nameStr.length > 20 ? nameStr.substring(0, 18) + '...' : nameStr} ${payload?.percentage ?? 0}%`;
+                                            }}
+                                        >
+                                            {topProductData.map((_, index) => (
                                                 <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} stroke="rgba(0,0,0,0.2)" />
-                                            ));
-                                        })()}
-                                    </Pie>
-                                    <Tooltip
-                                        contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', borderRadius: '12px', color: '#fff' }}
-                                        itemStyle={{ color: '#fff' }}
-                                    />
-                                </PieChart>
-                            </ResponsiveContainer>
+                                            ))}
+                                        </Pie>
+                                        <Tooltip
+                                            contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', borderRadius: '12px', color: '#fff' }}
+                                            itemStyle={{ color: '#fff' }}
+                                        />
+                                    </PieChart>
+                                </ResponsiveContainer>
+                            ) : (
+                                <div className="text-sm text-slate-400">Nenhum produto de interesse encontrado no período.</div>
+                            )}
                         </div>
                     </div>
                 </div>

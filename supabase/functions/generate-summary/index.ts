@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
@@ -10,11 +11,11 @@ interface RequestBody {
   model?: string;
 }
 
-const API_KEY = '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';
+const API_KEY = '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';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
+    return new Response('ok', { status: 200, headers: corsHeaders })
   }
 
   try {
@@ -26,8 +27,8 @@ Deno.serve(async (req) => {
       headers: {
         'Authorization': `Bearer ${API_KEY}`,
         'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://iixeygzkgfwetchjvpvo.supabase.co',
-        'X-Title': 'Dashboard Imobiliaria Rogaciano'
+        'HTTP-Referer': 'https://iemarxrwvdsqxqesawvg.supabase.co',
+        'X-Title': 'Dashboard Rafael Dropshipping'
       },
       body: JSON.stringify({
         model: model,

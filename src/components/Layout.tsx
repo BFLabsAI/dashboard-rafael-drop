@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, MessageSquare, Menu, X, Settings, LogOut, Bell, ChevronRight } from 'lucide-react';
+import { LayoutDashboard, MessageSquare, Menu, X, Settings, LogOut, Bell, ChevronRight, Link2, Images } from 'lucide-react';
 import clsx from 'clsx';
 
 interface LayoutProps {
@@ -15,6 +15,8 @@ export function Layout({ children }: LayoutProps) {
     const navigation = [
         { name: 'Dashboard', href: '/', icon: LayoutDashboard },
         { name: 'Atendimentos', href: '/chat', icon: MessageSquare },
+        { name: 'Links', href: '/links', icon: Link2 },
+        { name: 'Prova Social', href: '/prova-social', icon: Images },
         { name: 'Configurações', href: '/settings', icon: Settings },
     ];
 
@@ -36,12 +38,12 @@ export function Layout({ children }: LayoutProps) {
                 {/* Logo Area */}
                 <div className="flex items-center justify-between h-24 px-8">
                     <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center shadow-lg border border-navy-600 p-1">
-                            <img src="/vitor-barros-logo.png" alt="Vitor Barros Imóveis Logo" className="w-full h-full object-contain" />
+                        <div className="w-12 h-12 rounded-xl flex items-center justify-center overflow-hidden shadow-lg">
+                            <img src="/prova%20social%2004.JPG" alt="Rafael Dropshipping Logo" className="w-full h-full object-cover" />
                         </div>
                         <div>
-                            <h1 className="text-xl font-bold text-slate-100 tracking-tight leading-none">Vitor Barros Imóveis</h1>
-                            <span className="text-xs text-neon-blue font-medium tracking-widest uppercase">Imobiliária</span>
+                            <h1 className="text-xl font-bold text-slate-100 tracking-tight leading-none">Rafael Dropshipping</h1>
+                            <span className="text-xs text-neon-blue font-medium tracking-widest uppercase">Operação</span>
                         </div>
                     </div>
                     <button
@@ -86,7 +88,7 @@ export function Layout({ children }: LayoutProps) {
                             DA
                         </div>
                         <div className="flex-1 min-w-0">
-                            <p className="text-sm font-bold text-white truncate">Imobiliaria Rogaciano</p>
+                            <p className="text-sm font-bold text-white truncate">Rafael Dropshipping</p>
                             <p className="text-xs text-slate-400 truncate">Online</p>
                         </div>
                         <LogOut size={18} className="text-slate-500 hover:text-neon-blue cursor-pointer transition-colors" />
@@ -109,7 +111,7 @@ export function Layout({ children }: LayoutProps) {
                             <h2 className="text-2xl font-bold text-white tracking-tight">
                                 {navigation.find(n => n.href === location.pathname)?.name || 'Dashboard'}
                             </h2>
-                            <p className="text-sm text-slate-400">Bem-vindo ao Vitor Barros Imoveis</p>
+                            <p className="text-sm text-slate-400">Bem-vindo ao Rafael Dropshipping</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-6">
@@ -133,4 +135,3 @@ export function Layout({ children }: LayoutProps) {
         </div>
     );
 }
-

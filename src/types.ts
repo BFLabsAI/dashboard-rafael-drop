@@ -6,6 +6,8 @@ export interface Lead {
 
     // New fields from DB
     imovel_interesse: string | null;
+    produto_interesse?: string | null;
+    produtos_interesse?: string | null;
     tipo_procedimento: string | null;
     urgencia_caso: string | null;
     horario_preferencia: string | null;
@@ -58,4 +60,22 @@ export interface RepassadoLead {
     metadata?: any;
     endereco?: string | null;
     cpf?: string | null;
+}
+
+export interface LinkRecord {
+    id?: string | number | null;
+    created_at?: string | null;
+    updated_at?: string | null;
+    titulo?: string | null;
+    title?: string | null;
+    nome?: string | null;
+    name?: string | null;
+    descricao?: string | null;
+    description?: string | null;
+    categoria?: string | null;
+    category?: string | null;
+    link?: string | null;
+    url?: string | null;
+    href?: string | null;
+    [key: string]: unknown;
 }

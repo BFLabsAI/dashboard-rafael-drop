@@ -33,33 +33,22 @@ export function Chat() {
                     `${msg.message.type === 'human' ? 'Cliente' : 'Atendente'}: ${msg.message.content}`
                 ).join('\n');
 
-            const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://iixeygzkgfwetchjvpvo.supabase.co';
-            const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+            const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://iemarxrwvdsqxqesawvg.supabase.co';
             const edgeFunctionUrl = `${supabaseUrl}/functions/v1/generate-summary`;
             const model = import.meta.env.VITE_OPENROUTER_MODEL || 'openai/gpt-4o-mini';
-
-            // Verificar se as variáveis estão configuradas
-            if (!supabaseAnonKey) {
-                console.error('[Chat] VITE_SUPABASE_ANON_KEY não configurada');
-                setSummary('Erro: Variável de ambiente VITE_SUPABASE_ANON_KEY não configurada.');
-                return;
-            }
 
             console.log('[Chat] Gerando resumo...', { edgeFunctionUrl, model });
 
             const response = await fetch(edgeFunctionUrl, {
-                method: "POST",
+                method: 'POST',
                 headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${supabaseAnonKey}`
+                    'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
                     messages: conversationText,
                     model: model
                 })
             });
-
-            console.log('[Chat] Resposta:', response.status);
 
             if (!response.ok) {
                 const errorText = await response.text();
@@ -154,7 +143,7 @@ export function Chat() {
     async function fetchLeads() {
         try {
             const { data: leadsData, error: leadsError } = await supabase
-                .from('leads_imobiliaria_rogaciano')
+                .from('leads_agenteia')
                 .select('*')
                 .order('created_at', { ascending: false })
                 .range(0, 4999);
@@ -163,7 +152,7 @@ export function Chat() {
 
             // Fetch chat sessions directly from the table (sem usar RPC)
             const { data: chatData, error: chatError } = await supabase
-                .from('n8n_chat_histories_imobiliaria_rogaciano')
+                .from('n8n_chat_histories_agenteia')
                 .select('session_id');
 
             // Se der erro ao buscar sessões, continua sem o filtro (mostra todos os leads)
@@ -225,7 +214,7 @@ export function Chat() {
         try {
             // Busca mensagens com session_id no formato antigo (com sufixo) OU novo (sem sufixo)
             const { data, error } = await supabase
-                .from('n8n_chat_histories_imobiliaria_rogaciano')
+                .from('n8n_chat_histories_agenteia')
                 .select('*')
                 .in('session_id', [normalizedSessionId, sessionIdWithSuffix])
                 .order('id', { ascending: true });
@@ -349,7 +338,7 @@ export function Chat() {
                                     </div>
                                     <p className="text-xs text-slate-400 truncate flex items-center gap-1">
                                         {(lead.status_lead === 'novo' || lead.status_lead === 'novo lead') && <span className="w-1.5 h-1.5 rounded-full bg-neon-blue"></span>}
-                                        {lead.imovel_interesse || lead.tipo_procedimento || 'Sem interesse'}
+                                        {lead.produtos_interesse || lead.produto_interesse || lead.tipo_procedimento || 'Sem interesse'}
                                     </p>
                                 </div>
                             </button>
@@ -560,7 +549,7 @@ export function Chat() {
                                                 const newValue = !selectedLead.atendimento_humano;
                                                 try {
                                                     const { error } = await supabase
-                                                        .from('leads_imobiliaria_rogaciano')
+                                                        .from('leads_agenteia')
                                                         .update({ atendimento_humano: newValue })
                                                         .eq('id', selectedLead.id);
 
@@ -667,9 +656,9 @@ export function Chat() {
                                         <div className="p-1.5 bg-navy-800 rounded-lg text-purple-400 group-hover:bg-purple-400 group-hover:text-navy-900 transition-colors">
                                             <FileText size={16} />
                                         </div>
-                                        <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Imóvel de Interesse</span>
+                                        <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Produto de Interesse</span>
                                     </div>
-                                    <p className="text-sm font-medium text-white pl-1">{selectedLead.imovel_interesse || 'Não informado'}</p>
+                                    <p className="text-sm font-medium text-white pl-1">{selectedLead.produtos_interesse || selectedLead.produto_interesse || selectedLead.tipo_procedimento || 'Não informado'}</p>
                                 </div>
 
                                 <div className="p-3 bg-navy-900 rounded-2xl border border-navy-700 hover:border-neon-blue/30 transition-colors group">
